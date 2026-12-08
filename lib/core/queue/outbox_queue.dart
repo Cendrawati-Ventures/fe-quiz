@@ -157,10 +157,16 @@ class OutboxQueue {
     );
   }
 
-  Future<void> enqueueSubmit({required String attemptId}) async {
+  Future<void> enqueueSubmit({
+    required String attemptId,
+    required List<Map<String, dynamic>> answers,
+  }) async {
     await _upsert(
       type: OutboxItemType.submit,
-      payload: <String, dynamic>{'attemptId': attemptId},
+      payload: <String, dynamic>{
+        'attemptId': attemptId,
+        'answers': answers,
+      },
       dedupKey: attemptId,
     );
   }

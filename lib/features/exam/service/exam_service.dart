@@ -624,10 +624,14 @@ class ExamService {
     }
   }
 
-  Future<SubmitResponse> submitExam(String attemptId) async {
+  Future<SubmitResponse> submitExam(
+    String attemptId, {
+    List<Map<String, dynamic>> answers = const <Map<String, dynamic>>[],
+  }) async {
     try {
       final response = await _dio.post<dynamic>(
         '/attempts/$attemptId/submit',
+        data: <String, dynamic>{'answers': answers},
         options: _submitOptions(),
       );
       final data = response.data;

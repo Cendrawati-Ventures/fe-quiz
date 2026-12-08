@@ -785,9 +785,9 @@ class _AdminQuestionEditScreenState
                       const SizedBox(height: AppSpacing.sm),
                       TextFormField(
                         controller: _questionController,
-                        decoration: const InputDecoration(
-                          labelText: 'Teks Soal',
-                          hintText: 'Tulis pertanyaan di sini',
+                        decoration: InputDecoration(
+                          labelText: _questionFieldLabel(_selectedType),
+                          hintText: _questionFieldHint(_selectedType),
                         ),
                         minLines: 2,
                         maxLines: 6,
@@ -939,9 +939,25 @@ class _AdminQuestionEditScreenState
             .withValues(alpha: 0.45),
       ),
       child: const Text(
-        'Siswa akan mendapat kolom jawaban panjang. Jawaban esai dinilai manual oleh admin setelah ujian dikumpulkan.',
+        'Isi pertanyaan atau instruksi esai pada kolom di atas. Siswa akan mendapat kolom jawaban panjang, lalu admin menilai jawabannya setelah ujian dikumpulkan.',
       ),
     );
+  }
+
+  String _questionFieldLabel(QuestionType type) {
+    return switch (type) {
+      QuestionType.essay => 'Pertanyaan esai',
+      QuestionType.group => 'Teks utama / stimulus',
+      _ => 'Pertanyaan pilihan ganda',
+    };
+  }
+
+  String _questionFieldHint(QuestionType type) {
+    return switch (type) {
+      QuestionType.essay => 'Tulis pertanyaan atau instruksi esai',
+      QuestionType.group => 'Tulis pengantar untuk kelompok pernyataan',
+      _ => 'Tulis pertanyaan pilihan ganda',
+    };
   }
 
   Widget _buildSingleChoiceEditor() {

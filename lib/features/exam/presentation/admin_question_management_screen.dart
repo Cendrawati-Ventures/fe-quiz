@@ -167,9 +167,6 @@ class _AdminQuestionManagementScreenState
       return;
     }
 
-    if (newIndex > oldIndex) {
-      newIndex -= 1;
-    }
     if (newIndex < 0 || newIndex >= _displayedQuestions.length) {
       return;
     }
@@ -379,7 +376,7 @@ class _AdminQuestionManagementScreenState
                             shrinkWrap: true,
                             physics: const BouncingScrollPhysics(),
                             itemCount: _displayedQuestions.length,
-                            onReorder: (oldIndex, newIndex) => _onReorder(
+                            onReorderItem: (oldIndex, newIndex) => _onReorder(
                               oldIndex: oldIndex,
                               newIndex: newIndex,
                               subjectId: selectedSubjectId,
@@ -416,9 +413,29 @@ class _AdminQuestionManagementScreenState
                                   subtitle: Text(
                                     'Tipe: ${adminQuestionTypeLabel(question.type)} | Bobot: ${question.weight}',
                                   ),
-                                  trailing: ReorderableDragStartListener(
-                                    index: index,
-                                    child: const Icon(Icons.drag_handle),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      TextButton.icon(
+                                        onPressed: () => _openQuestionEditor(
+                                          subjectId: selectedSubjectId,
+                                          questionId: question.id,
+                                        ),
+                                        icon: const Icon(Icons.edit_outlined),
+                                        label: const Text('Edit'),
+                                      ),
+                                      Semantics(
+                                        label: 'Geser urutan soal ${index + 1}',
+                                        button: true,
+                                        child: ReorderableDragStartListener(
+                                          index: index,
+                                          child: const SizedBox.square(
+                                            dimension: 48,
+                                            child: Icon(Icons.drag_handle),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );
@@ -511,6 +528,7 @@ class _QuickCreateQuestionDialogState
   Widget build(BuildContext context) {
     final actionState = ref.watch(adminQuestionActionProvider);
     return AlertDialog(
+      scrollable: true,
       title: const Text('Buat Soal Cepat'),
       content: Form(
         key: _formKey,
@@ -547,9 +565,9 @@ class _QuickCreateQuestionDialogState
             const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _questionController,
-              decoration: const InputDecoration(
-                labelText: 'Teks Soal',
-                hintText: 'Tulis pertanyaan di sini',
+              decoration: InputDecoration(
+                labelText: _questionFieldLabel(_selectedType),
+                hintText: _questionFieldHint(_selectedType),
               ),
               minLines: 2,
               maxLines: 5,
@@ -594,6 +612,22 @@ class _QuickCreateQuestionDialogState
         ),
       ],
     );
+  }
+
+  String _questionFieldLabel(QuestionType type) {
+    return switch (type) {
+      QuestionType.essay => 'Pertanyaan esai',
+      QuestionType.group => 'Teks utama / stimulus',
+      _ => 'Pertanyaan pilihan ganda',
+    };
+  }
+
+  String _questionFieldHint(QuestionType type) {
+    return switch (type) {
+      QuestionType.essay => 'Tulis pertanyaan atau instruksi esai',
+      QuestionType.group => 'Tulis pengantar untuk kelompok pernyataan',
+      _ => 'Tulis pertanyaan pilihan ganda',
+    };
   }
 
   _InitialQuestionPayload _buildInitialPayload(QuestionType type) {

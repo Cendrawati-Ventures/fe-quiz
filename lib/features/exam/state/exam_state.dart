@@ -797,7 +797,7 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
       return;
     }
 
-    if (state.unansweredCount > 0) {
+    if (state.unansweredCount > 0 && state.remainingSeconds > 0) {
       state = state.copyWith(
         submitState: SubmitState.failed,
         isLoading: false,
@@ -817,27 +817,19 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
     // Stop background event producers so submit is not blocked by new proctoring events.
     _disposeRuntimeServices();
 
+    final finalAnswers = state.answersByQuestionId.entries
+        .map(
+          (entry) => <String, dynamic>{
+            'questionId': entry.key,
+            'answer': entry.value,
+          },
+        )
+        .toList();
     await _clearOutboxFromOtherAttempts(attempt.id);
-    await flushOutbox(
-      onlyTypes: <OutboxItemType>{OutboxItemType.answer},
-      onlyAttemptId: attempt.id,
+    await _queue.enqueueSubmit(
+      attemptId: attempt.id,
+      answers: finalAnswers,
     );
-    final hasPendingAnswers = await _hasPendingAnswersForAttempt(attempt.id);
-    if (hasPendingAnswers) {
-      if (state.hasActiveAttempt && state.remainingSeconds > 0) {
-        _startRuntimeServices();
-      }
-      state = state.copyWith(
-        submitState: SubmitState.failed,
-        isLoading: false,
-        errorMessage:
-            'Sebagian jawaban belum tersinkron. Periksa koneksi lalu coba kumpulkan lagi.',
-      );
-      await _persistSession();
-      return;
-    }
-
-    await _queue.enqueueSubmit(attemptId: attempt.id);
     await _refreshQueueSnapshot();
     await flushOutbox(
       onlyTypes: <OutboxItemType>{OutboxItemType.submit},
@@ -997,8 +989,16 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
         await _service.sendProctoringEvents(<ProctoringEventPayload>[event]);
         return;
       case OutboxItemType.submit:
+        final rawAnswers = item.payload['answers'];
+        final finalAnswers = rawAnswers is List<dynamic>
+            ? rawAnswers
+                .whereType<Map<String, dynamic>>()
+                .map((entry) => Map<String, dynamic>.from(entry))
+                .toList()
+            : <Map<String, dynamic>>[];
         final response = await _service.submitExam(
           item.payload['attemptId'] as String,
+          answers: finalAnswers,
         );
         final updatedAttempt = state.attempt?.copyWith(
           status: AttemptStatus.submitted,
@@ -1218,19 +1218,6 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
         await submitAttempt();
       }
     });
-  }
-
-  Future<bool> _hasPendingAnswersForAttempt(String attemptId) async {
-    final rows = await _queue.getItems();
-    for (final row in rows) {
-      if (row.type != OutboxItemType.answer) {
-        continue;
-      }
-      if (row.payload['attemptId'] == attemptId) {
-        return true;
-      }
-    }
-    return false;
   }
 
   Future<void> _clearOutboxFromOtherAttempts(String attemptId) async {
